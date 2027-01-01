@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <!-- GitHub Pages kent geen eigen headers: dit houdt MediaPipe-statistieken binnen. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tandenpoets-PoC</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <p><a href="./">▶ Naar het spel</a></p>
+    <div id="status" data-state="off" role="status">Camera uit</div>
+    <p id="reason">Een ouder blijft erbij en poetst na.</p>
+    <div id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay" width="640" height="480"></canvas>
+    </div>
+    <div class="buttons">
+      <button id="start" disabled>Start camera</button>
+      <button id="stop" disabled>Stop</button>
+    </div>
+    <label>Simulatie (zonder camera)
+      <select id="sim"><option value="">uit</option></select>
+    </label>
+    <pre id="debug">Modellen laden…</pre>
+    <p class="note">Alles draait op dit apparaat. Er wordt niets opgenomen of verstuurd.
+      Dit ziet alleen beweging bij de mond, niet of tanden schoon zijn.</p>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

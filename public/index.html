@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <!-- GitHub Pages kent geen eigen headers: dit houdt MediaPipe-statistieken binnen. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Poetsfeest</title>
+  <link rel="stylesheet" href="spel.css">
+</head>
+<body>
+  <main>
+    <canvas id="stage" width="400" height="500"></canvas>
+    <p id="message" role="status">Kies wie er danst</p>
+    <div id="menu">
+      <div class="row">
+        <button class="theme" data-theme="dino" aria-pressed="true">🦖 Dino</button>
+        <button class="theme" data-theme="prinses" aria-pressed="false">👑 Prinses</button>
+      </div>
+      <button id="start" disabled>Laden…</button>
+      <button id="demo" class="quiet">Proberen zonder camera</button>
+      <p class="note">Ouder blijft erbij en poetst na. Niets wordt opgenomen of verstuurd.
+        <a href="test.html">Testpagina</a></p>
+    </div>
+    <button id="stop" class="quiet" hidden>Stoppen</button>
+    <video id="video" playsinline muted></video>
+  </main>
+  <script type="module" src="spel.mjs"></script>
+</body>
+</html>

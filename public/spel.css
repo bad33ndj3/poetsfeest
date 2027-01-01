@@ -1,0 +1,15 @@
+body { margin: 0; font: 18px/1.4 ui-rounded, -apple-system, system-ui, sans-serif; background: #2b2140; color: #fff; text-align: center; }
+main { max-width: 520px; margin: 0 auto; padding: 10px; }
+canvas { display: block; width: 100%; max-height: 66dvh; object-fit: contain; border-radius: 22px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#message { font-size: 1.7rem; font-weight: 800; margin: 10px 0; min-height: 1.4em; }
+.row { display: flex; gap: 10px; }
+button { font: inherit; font-weight: 800; border: 0; border-radius: 18px; padding: 14px; width: 100%; background: #fff; color: #2b2140; margin-bottom: 8px; }
+button[aria-pressed="true"] { outline: 5px solid #ffd23f; outline-offset: -5px; }
+button:disabled { opacity: .4; }
+#start { background: #ffd23f; font-size: 1.4rem; }
+.quiet { background: transparent; color: #cfc6ee; font-weight: 600; padding: 6px; }
+.note { font-size: .8rem; color: #cfc6ee; margin: 4px 0; }
+a { color: inherit; }
+/* Niet display:none: dan levert Safari mogelijk geen beelden meer. */
+video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+[hidden] { display: none !important; }
