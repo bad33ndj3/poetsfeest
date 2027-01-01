@@ -2,7 +2,9 @@ import { loadModels, createCamera } from './tracker.mjs';
 import { createDetector } from './detector.mjs';
 import { createSongClock, SONG_SECONDS } from './song.mjs';
 import { createMusic } from './music.mjs';
-import { drawScene, drawProgress, drawConfetti } from './scene.mjs';
+import { drawScene, drawCards, drawConfetti } from './scene.mjs';
+import { nextPhase, stepAt, createInviter, SURFACES, PARTY_SECONDS } from './round.mjs';
+import { speak, hush } from './voice.mjs';
 import { SCENARIOS, noisy } from './sim.mjs';
 
 // ?sec=20 voor een kort proefrondje, ?sim=brushing om zonder camera een testtraject te spelen.
@@ -16,9 +18,11 @@ const camera = createCamera($('video'));
 
 let theme = params.get('theme') === 'prinses' ? 'prinses' : 'dino';
 let mode = null; // 'camera' | 'demo' | null (menu of klaar)
-let round = 0, detect, clock, music, audio, wakeLock, song, seen, holding = false, doneAt = null;
+let cameraOn = false, cameraTry = 0; // camera aan zonder mode = ouder kijkt of je goed in beeld bent
+let phase = 'rust'; // zie round.mjs
+let round = 0, detect, clock, music, soft, audio, wakeLock, song, seen, holding = false, doneAt = null, softStart = 0, cued = -1, invite;
 
-function newSong() { clock = createSongClock(length); song = { playing: false, position: 0, done: false }; doneAt = null; }
+function newSong() { clock = createSongClock(length); song = { playing: false, position: 0, done: false }; doneAt = null; cued = -1; invite = createInviter(); }
 newSong();
 
 // state = uitslag van de detector; frame alleen om de avatar te laten meebewegen.
@@ -50,10 +54,11 @@ function follow(t) {
   pose.y += (y - pose.y) * 0.5;
 }
 
+const who = () => (theme === 'dino' ? 'Dino' : 'De prinses');
 function message(state) {
-  if (song.playing) return 'Goed zo! 🎵';
-  if (state === 'unseen') return 'Ik zie je niet 👀';
-  return song.position ? 'Poets maar verder! 🪥' : 'Poetsen maar! 🪥';
+  if (song.playing) return `${who()} poetst mee. 🎵`;
+  if (state === 'unseen') return 'Zet de telefoon op ooghoogte.';
+  return song.position ? 'Klein heen en weer is genoeg. 🪥' : `${who()} wacht op de eerste poets.`;
 }
 const say = (text) => { if ($('message').textContent !== text) $('message').textContent = text; };
 
@@ -71,60 +76,154 @@ function render(ms) {
     song = clock(state, t);
     music?.tick(song.position, song.playing);
     say(message(state));
-    if (song.done) finish(t);
+    const step = stepAt(song.position, length);
+    if (step.index > cued && !song.done) cue(step);
+    // Wachten telt pas na het eerste camerabeeld: anders praat het spel door de cameravraag heen.
+    if (invite(!song.playing && !song.done && (mode === 'demo' || seen !== null), t)) {
+      speak(song.position ? `${who()} wacht op jou.` : 'Poets maar mee.');
+      music?.cue({ index: 3, surface: 0 });
+    }
+    if (song.done) parentTurn();
   }
   follow(t);
-  drawScene(g, { style: theme, position: song.position + (doneAt === null ? 0 : t - doneAt), playing: song.playing, tilt: pose.tilt, headX: pose.headX, brush: pose, visible: mode !== 'camera' || state !== 'unseen' });
-  drawProgress(g, song.position / length);
-  if (doneAt !== null) drawConfetti(g, t - doneAt);
+  const party = phase === 'klaar' && doneAt !== null ? t - doneAt : null;
+  soft?.tick(performance.now() / 1000 - softStart, true);
+  const goodbye = phase === 'rust' && doneAt !== null;
+  const step = stepAt(song.position, length);
+  drawScene(g, {
+    style: theme, position: song.position + (party ?? 0), phase, step, fraction: song.position / length,
+    farewell: goodbye ? t - doneAt - PARTY_SECONDS : null,
+    tilt: pose.tilt, headX: pose.headX, brush: goodbye || phase === 'ouder' || phase === 'klaar' ? null : pose,
+    visible: mode !== 'camera' || state !== 'unseen',
+  });
+  if (phase === 'kind' || phase === 'gestopt') drawCards(g, step, SURFACES, song.position / length);
+  if (party !== null) {
+    drawConfetti(g, party);
+    if (party > PARTY_SECONDS) rest();
+  }
 }
 
-function showMenu(startText) {
-  mode = null; holding = false; seen = null; round++;
-  camera.stop();
-  wakeLock?.release().catch(() => {}); wakeLock = null;
-  $('menu').hidden = false; $('stop').hidden = true;
-  $('start').textContent = startText;
+// Sein voor een nieuwe stap: tonen en één woord.
+function cue(step) {
+  cued = step.index;
+  music?.cue(step);
+  const words = step.surface === 0 ? `${step.jaw}. ${SURFACES[step.surface]}.` : `${SURFACES[step.surface]}.`;
+  setTimeout(() => { if (mode) speak(words); }, 1000);
 }
 
-function end() {
-  showMenu(song.done ? 'Nog een keer!' : song.position ? 'Verder poetsen' : 'Start');
-  audio?.close(); audio = null; music = null;
+// Alleen de knoppen die bij deze fase horen.
+function buttons() {
+  const parent = phase === 'ouder';
+  $('menu').hidden = !(phase === 'rust' || phase === 'gestopt' || phase === 'klaar');
+  $('stop').hidden = phase !== 'kind';
+  $('ready').hidden = !parent;
+  $('parent').hidden = phase !== 'gestopt';
 }
 
-function finish(t) {
-  doneAt = t;
-  song = { ...song, playing: false };
-  music?.fanfare();
-  showMenu('Nog een keer!'); // geluid blijft open voor de fanfare
-  say('Knap! Nu poetst papa of mama na 🌟');
-}
-
-async function play(chosen) {
-  if (song.done) newSong();
-  // Geluid moet direct in de klik beginnen, anders blijft iOS stil.
-  audio?.close();
+function openAudio() {
+  audio?.close(); soft = null;
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
   audio = new AudioContext(); audio.resume();
-  music = createMusic(audio, theme);
-  detect = createDetector(); seen = null;
-  const mine = ++round;
-  mode = chosen;
-  $('menu').hidden = true; $('stop').hidden = false;
-  navigator.wakeLock?.request('screen').then((lock) => { if (mine === round) wakeLock = lock; else lock.release(); }).catch(() => {});
-  if (chosen !== 'camera') return;
+}
+
+function parentTurn() {
+  music?.tick(song.position, false); music = null;
+  mode = null; round++; seen = null;
+  stopCamera();
+  phase = nextPhase(phase, phase === 'gestopt' ? 'parent' : 'done');
+  softStart = performance.now() / 1000;
+  soft = audio && createMusic(audio, theme, 0.3);
+  speak('Nu papa of mama.');
+  say('Jouw beurt: onder, dan boven. Binnen, buiten, bovenop.');
+  buttons();
+}
+
+function party() {
+  if (phase !== 'ouder') return;
+  phase = nextPhase(phase, 'ready');
+  soft = null;
+  openAudio();
+  createMusic(audio, theme).fanfare();
+  doneAt = performance.now() / 1000;
+  say('Uitspugen. Borstel in de beker. 🌟');
+  $('start').textContent = 'Nog een keer';
+  buttons();
+}
+
+function rest() {
+  phase = nextPhase(phase, 'timeout');
+  audio?.close(); audio = null;
+  wakeLock?.release().catch(() => {}); wakeLock = null;
+  say('Tot straks! 👋');
+  buttons();
+}
+
+function preview(on) {
+  $('video').classList.toggle('preview', on);
+  $('stage').hidden = on;
+  $('cam').textContent = on ? 'Camera uit' : 'Camera aan';
+}
+
+function stopCamera() { camera.stop(); cameraOn = false; cameraTry++; preview(false); }
+
+// Alleen vanuit een klik: hier verschijnt de cameravraag.
+async function openCamera() {
+  cameraOn = true;
+  const mine = ++cameraTry;
   try {
-    await camera.start((frame, t, size) => observe(detect({ t, ...frame }).state, frame, size));
+    await camera.start((frame, t, size) => {
+      if (mode === 'camera') observe(detect({ t, ...frame }).state, frame, size);
+      else if (!mode) say(frame.face ? 'Ik zie je! Tik op Start ✓' : 'Ik zie je niet 👀');
+    });
   } catch (error) {
-    if (mine !== round) return;
-    end();
+    if (mine !== cameraTry) return;
+    if (phase === 'kind') end(); else stopCamera();
     say(`Camera lukt niet: ${error.message}`);
   }
 }
 
+// Ouder tikt "Stoppen", of het scherm gaat weg tijdens de beurt van het kind.
+function end() {
+  mode = null; holding = false; seen = null; round++;
+  stopCamera(); hush();
+  phase = nextPhase(phase, 'stop');
+  $('start').textContent = song.position ? 'Verder poetsen' : 'Start';
+  audio?.close(); audio = null; music = null; soft = null;
+  wakeLock?.release().catch(() => {}); wakeLock = null;
+  buttons();
+}
+
+async function play(chosen) {
+  if (phase === 'klaar' || song.done) newSong();
+  phase = nextPhase(phase, 'start'); doneAt = null;
+  // Geluid moet direct in de klik beginnen, anders blijft iOS stil.
+  openAudio();
+  music = createMusic(audio, theme);
+  const step = stepAt(song.position, length);
+  cued = step.index;
+  speak(`${step.jaw}. ${SURFACES[step.surface]}.`); // eerste zin in de klik zelf
+  music.cue(step);
+  detect = createDetector(); seen = null;
+  const mine = ++round;
+  mode = chosen;
+  buttons();
+  navigator.wakeLock?.request('screen').then((lock) => { if (mine === round) wakeLock = lock; else lock.release(); }).catch(() => {});
+  if (chosen !== 'camera') return stopCamera();
+  preview(false);
+  if (!cameraOn) await openCamera();
+}
+
 $('start').addEventListener('click', () => play('camera'));
+$('cam').addEventListener('click', () => {
+  if (cameraOn) { stopCamera(); say('Camera uit'); return; }
+  preview(true);
+  say('Sta de camera toe');
+  openCamera();
+});
 $('demo').addEventListener('click', () => { play('demo'); $('stage').scrollIntoView(); });
 $('stop').addEventListener('click', () => { end(); say('Even pauze'); });
+$('parent').addEventListener('click', () => { openAudio(); parentTurn(); });
+$('ready').addEventListener('click', party);
 // iOS kan het geluid pauzeren zodra de camera start: een tik op het toneel zet het weer aan.
 $('stage').addEventListener('pointerdown', () => audio?.resume());
 for (const button of document.querySelectorAll('.theme')) {
@@ -135,11 +234,19 @@ for (const button of document.querySelectorAll('.theme')) {
 // Zonder camera: scherm vasthouden = poetsen.
 $('stage').addEventListener('pointerdown', () => { holding = true; });
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('stage').addEventListener(type, () => { holding = false; });
-addEventListener('pagehide', () => end());
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode) { end(); say('Even pauze'); } });
+// Scherm weg: camera en geluid uit. De beurt van de ouder blijft staan tot iemand tikt.
+function leave() {
+  hush();
+  if (phase === 'kind') { end(); say('Even pauze'); return; }
+  stopCamera();
+  audio?.suspend();
+}
+addEventListener('pagehide', leave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 
 requestAnimationFrame(render);
 loadModels().then(() => {
+  $('cam').disabled = false;
   $('start').disabled = false;
   $('start').textContent = 'Start';
 }).catch((error) => { say(`Laden mislukt: ${error.message}`); });

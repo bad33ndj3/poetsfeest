@@ -39,7 +39,7 @@ function playStep(ctx, out, style, index, at) {
   if (i % 2 === 1) tone(ctx, out, 'square', 108, at, 0.04, 0.02); // tikje
 }
 
-export function createMusic(ctx, style) {
+export function createMusic(ctx, style, volume = 1.5) {
   const out = ctx.createGain();
   out.gain.value = 0;
   out.connect(ctx.destination);
@@ -50,12 +50,22 @@ export function createMusic(ctx, style) {
     tick(position, playing) {
       if (playing !== on) {
         on = playing;
-        out.gain.setTargetAtTime(on ? 1.5 : 0, ctx.currentTime, 0.03);
+        out.gain.setTargetAtTime(on ? volume : 0, ctx.currentTime, 0.03);
         next = Math.ceil(position / STEP - 1e-6); // hervatten waar we waren
       }
       while (on && next * STEP < position + 0.15) {
         playStep(ctx, out, style, next, ctx.currentTime + Math.max(0, next * STEP - position));
         next++;
+      }
+    },
+    // Tonen voor een nieuwe stap: 1, 2 of 3 belletjes, laag = onder, hoog = boven.
+    cue({ index, surface }) {
+      const bell = ctx.createGain();
+      bell.connect(ctx.destination);
+      for (let i = 0; i <= surface; i++) tone(ctx, bell, 'sine', index < 3 ? 72 : 84, ctx.currentTime + 0.05 + i * 0.3, 0.28, 0.35);
+      if (on) { // liedje even zachter
+        out.gain.setTargetAtTime(volume * 0.4, ctx.currentTime, 0.05);
+        out.gain.setTargetAtTime(volume, ctx.currentTime + 1.5, 0.2);
       }
     },
     fanfare() {

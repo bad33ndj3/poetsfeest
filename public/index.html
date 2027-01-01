@@ -10,6 +10,7 @@
 </head>
 <body>
   <main>
+    <video id="video" playsinline muted></video>
     <canvas id="stage" width="400" height="500"></canvas>
     <p id="message" role="status">Kies wie er danst</p>
     <div id="menu">
@@ -17,13 +18,15 @@
         <button class="theme" data-theme="dino" aria-pressed="true">🦖 Dino</button>
         <button class="theme" data-theme="prinses" aria-pressed="false">👑 Prinses</button>
       </div>
+      <button id="cam" disabled>Camera aan</button>
       <button id="start" disabled>Laden…</button>
+      <button id="parent" hidden>Ik poets na</button>
       <button id="demo" class="quiet">Proberen zonder camera</button>
       <p class="note">Ouder blijft erbij en poetst na. Niets wordt opgenomen of verstuurd.
         <a href="test.html">Testpagina</a></p>
     </div>
+    <button id="ready" hidden>Klaar, nagepoetst</button>
     <button id="stop" class="quiet" hidden>Stoppen</button>
-    <video id="video" playsinline muted></video>
   </main>
   <script type="module" src="spel.mjs"></script>
 </body>

@@ -9,7 +9,11 @@ tandplak, welke tanden, of schoon. Een ouder blijft erbij en poetst na.
 ## Het spel: Poetsfeest
 
 Open https://bad33ndj3.github.io/poetsfeest/ (of lokaal de adressen hieronder). Kies dino of prinses en druk op Start.
-Liedje en dans lopen alleen door zolang er gepoetst wordt; na 2 minuten poetsen volgt feest.
+Met **Camera aan** geef je toestemming en zie je of je goed in beeld bent; het spel zelf toont alleen de avatar.
+Liedje en speeltje gaan alleen verder zolang er gepoetst wordt; het speeltje wiegt dan rustig.
+Zes stappen van 20 seconden (onder, dan boven; binnenkant, buitenkant, bovenop) met tonen en stem.
+Daarna poetst papa of mama na. Pas na **Klaar, nagepoetst** volgt het feest met het grote dansje.
+Wacht het speeltje 7 seconden, dan volgt één uitnodiging. Achtergrond: `docs/leerontwerp.md` en `docs/peuters.md`.
 Het kind ziet alleen de avatar, niet zichzelf.
 
 - Na de laatste poetsbeweging speelt het nog even door (ongeveer 1,5 s, bij twijfel 2,5 s).

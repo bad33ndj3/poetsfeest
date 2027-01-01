@@ -13,3 +13,5 @@ a { color: inherit; }
 /* Niet display:none: dan levert Safari mogelijk geen beelden meer. */
 video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 [hidden] { display: none !important; }
+/* Alleen voor de ouder, vóór het spel: gespiegeld jezelf zien. */
+video.preview { position: static; display: block; width: 100%; height: auto; max-height: 50dvh; opacity: 1; transform: scaleX(-1); border-radius: 22px; }
